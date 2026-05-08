@@ -1,7 +1,7 @@
 # QUALIA-SenseTerminal
 A sensory design web terminal that translates environmental data and audio input into AI-generated poetry.
 
-### ⚠️ Important Setup: API Key Required
+### Important Setup: API Key Required
 
 To enable the core AI functionality (generating dynamic poetry based on your environment and audio context), you must provide your own Qwen Vision AI API Key. 
 

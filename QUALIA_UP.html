@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUALIA - Sense Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --black: #000000;
+            --white: #ffffff;
+            --gray: #e0e0e0;
+            --border-width: 2px;
+            --accent: #d32f2f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--white);
+            color: var(--black);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto;
+            user-select: none;
+        }
+
+        header {
+            background-color: var(--black);
+            color: var(--white);
+            padding: 20px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-transform: uppercase;
+            font-weight: 900;
+            letter-spacing: 2px;
+            z-index: 10;
+        }
+
+        .header-title {
+            font-size: 1.2rem;
+        }
+
+        #btn-nav-archive {
+            cursor: pointer;
+            font-size: 0.85rem;
+            border: 1px solid var(--white);
+            padding: 6px 12px;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        #btn-nav-archive:hover {
+            background-color: var(--white);
+            color: var(--black);
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 20px;
+            position: relative;
+        }
+
+        .state-container {
+            display: none;
+            width: 100%;
+            max-width: 400px;
+            flex-direction: column;
+            gap: 20px;
+            animation: fadeIn 0.4s ease;
+        }
+
+        #state-setup {
+            flex: 1;
+            justify-content: center;
+            margin-bottom: 50px; 
+        }
+
+        .state-container.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .btn {
+            border: var(--border-width) solid var(--black);
+            background: var(--white);
+            color: var(--black);
+            padding: 15px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .poet-btn {
+            font-family: 'Dancing Script', cursive;
+            font-size: 1.8rem;
+            text-transform: none;
+            padding: 12px 10px;
+        }
+
+        .btn:hover, .btn.selected {
+            background: var(--black);
+            color: var(--white);
+        }
+
+        .primary-btn {
+            background: var(--black);
+            color: var(--white);
+            padding: 18px;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+        }
+
+        #video-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            border: var(--border-width) solid var(--black);
+            background: #111;
+            overflow: hidden;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: blur(0px); 
+        }
+
+        .knob-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            margin: 20px 0;
+        }
+
+        .knob-visual {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: 6px solid var(--black);
+            background: var(--gray);
+            position: relative;
+            transition: transform 0.1s linear;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .knob-indicator {
+            position: absolute;
+            top: 0; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 6px;
+            height: 25px;
+            background-color: var(--accent);
+            border-bottom-left-radius: 3px;
+            border-bottom-right-radius: 3px;
+        }
+
+        .knob-value-display {
+            font-size: 2.5rem;
+            font-weight: 900;
+            font-family: monospace;
+            background: var(--white);
+            padding: 5px 20px;
+            border: var(--border-width) solid var(--black);
+            margin-top: 15px;
+        }
+
+        .knob-slider {
+            width: 100%;
+            margin-top: 20px;
+            -webkit-appearance: none;
+            height: var(--border-width);
+            background: var(--black);
+            outline: none;
+        }
+        .knob-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            background: var(--accent);
+            cursor: pointer;
+            border-radius: 50%;
+        }
+
+        .instruction-text {
+            text-align: center;
+            font-size: 0.85rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .poem-card {
+            border: var(--border-width) solid var(--black);
+            position: relative;
+            background-size: cover;
+            background-position: center;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .poem-overlay {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            padding: 25px 20px;
+            width: 100%;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .poem-header {
+            display: flex;
+            justify-content: space-between;
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: #333;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(0,0,0,0.2);
+            padding-bottom: 10px;
+        }
+
+        .poem-title {
+            font-size: 1.3rem;
+            font-weight: 900;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .poem-body {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 1.1rem;
+            line-height: 1.8;
+            font-style: italic;
+            color: #111;
+            margin-bottom: 15px;
+        }
+
+        .poem-translation {
+            display: none;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 1rem;
+            line-height: 1.6;
+            color: #444;
+            border-top: 1px dashed #ccc;
+            padding-top: 15px;
+            margin-bottom: 15px;
+        }
+
+        .btn-translate {
+            background: transparent;
+            border: 1px solid var(--black);
+            color: var(--black);
+            padding: 8px 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            align-self: flex-start;
+        }
+        .btn-translate:hover {
+            background: var(--black);
+            color: var(--white);
+        }
+
+        .btn-sonic {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+        }
+
+        .waveform-icon {
+            width: 24px;
+            height: 24px;
+            stroke: var(--black);
+        }
+
+        .btn-sonic.playing {
+            background-color: var(--black);
+            color: var(--white);
+        }
+
+        .btn-sonic.playing .waveform-icon {
+            stroke: var(--white);
+        }
+
+        .btn-sonic.playing .waveform-icon line {
+            animation: wave 1s infinite ease-in-out alternate;
+            transform-origin: center;
+        }
+        
+        .btn-sonic.playing .waveform-icon line:nth-child(1) { animation-delay: 0.0s; }
+        .btn-sonic.playing .waveform-icon line:nth-child(2) { animation-delay: 0.2s; }
+        .btn-sonic.playing .waveform-icon line:nth-child(3) { animation-delay: 0.4s; }
+        .btn-sonic.playing .waveform-icon line:nth-child(4) { animation-delay: 0.2s; }
+        .btn-sonic.playing .waveform-icon line:nth-child(5) { animation-delay: 0.0s; }
+
+        @keyframes wave {
+            0% { transform: scaleY(0.5); }
+            100% { transform: scaleY(1.5); }
+        }
+
+        .meta-section-title {
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .meta-table {
+            border: var(--border-width) solid var(--black);
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 25px;
+            background: var(--white);
+        }
+
+        .meta-row {
+            display: flex;
+            border-bottom: var(--border-width) solid var(--black);
+        }
+        .meta-row:last-child {
+            border-bottom: none;
+        }
+
+        .meta-cell {
+            flex: 1;
+            padding: 12px;
+            border-right: var(--border-width) solid var(--black);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .meta-cell:last-child {
+            border-right: none;
+        }
+        .meta-cell.full-width {
+            flex: 100%;
+        }
+
+        .meta-label {
+            font-size: 0.75rem;
+            color: #666;
+        }
+
+        .meta-value {
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        #meta-location {
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+
+        .notes-box {
+            border: var(--border-width) solid var(--black);
+            padding: 15px;
+            min-height: 80px;
+            font-size: 0.95rem;
+            margin-bottom: 25px;
+            background: var(--white);
+            outline: none;
+        }
+        .notes-box:empty:before {
+            content: "Tap to write personal notes...";
+            color: #999;
+        }
+
+        .tags-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            border: var(--border-width) solid var(--black);
+            padding: 8px 15px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .action-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .action-row .btn {
+            flex: 1;
+            margin-top: 0;
+        }
+
+        .archive-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+            padding-bottom: 30px;
+        }
+        .archive-item {
+            position: relative;
+            aspect-ratio: 4/3;
+            border: var(--border-width) solid var(--black);
+            cursor: pointer;
+            overflow: hidden;
+            background: #111;
+        }
+        .archive-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.7;
+            transition: 0.3s;
+            filter: blur(2px);
+        }
+        .archive-item:hover img {
+            opacity: 1;
+            transform: scale(1.05);
+            filter: blur(0px);
+        }
+        .archive-meta {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            padding: 15px 10px 10px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            color: var(--white);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            pointer-events: none;
+        }
+        .archive-title {
+            font-weight: 900;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .archive-date {
+            font-family: monospace;
+            font-size: 0.7rem;
+            color: #ccc;
+        }
+        .empty-archive {
+            text-align: center;
+            color: #666;
+            font-size: 0.9rem;
+            padding: 50px 0;
+            grid-column: span 2;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border: 1px dashed #ccc;
+        }
+
+        #map-container {
+            width: 100%;
+            height: 400px;
+            border: var(--border-width) solid var(--black);
+            margin-bottom: 20px;
+            filter: grayscale(100%) contrast(110%);
+        }
+
+        .resonance-marker {
+            background-color: var(--black);
+            color: var(--white);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.2rem;
+            border: 3px solid var(--white);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .resonance-marker:hover {
+            transform: scale(1.1);
+        }
+
+        #map-poem-modal {
+            display: none;
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            z-index: 1000;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .like-button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            outline: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .flat-heart {
+            width: 24px;
+            height: 24px;
+            stroke: #666;
+            stroke-width: 2;
+            fill: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .flat-heart.liked {
+            fill: var(--accent);
+            stroke: var(--accent);
+            transform: scale(1.15);
+        }
+
+        .ai-loading {
+            font-size: 0.9rem;
+            color: var(--accent);
+            margin-top: 10px;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+
+        #whisper-display {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+            color: #666;
+            margin-top: 15px;
+            font-size: 1rem;
+            min-height: 24px;
+            padding: 0 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title">QUALIA / SENSE TERMINAL</div>
+        <div id="btn-nav-archive">ARCHIVE</div>
+    </header>
+
+    <main>
+        <div id="state-setup" class="state-container active">
+            <div class="instruction-text" style="margin-bottom: 20px;">Select Poetic Lens</div>
+            <button class="btn poet-btn" data-style="Matsuo Bashō">Matsuo Bashō</button>
+            <button class="btn poet-btn" data-style="Sylvia Plath">Sylvia Plath</button>
+            <button class="btn poet-btn" data-style="Walt Whitman">Walt Whitman</button>
+            <button class="btn poet-btn" data-style="William Shakespeare">William Shakespeare</button>
+            <button class="btn poet-btn" data-style="Li Bai">Li Bai</button>
+        </div>
+
+        <div id="state-capture" class="state-container">
+            <div id="video-wrapper">
+                <video id="camera-feed" autoplay playsinline muted></video>
+            </div>
+            
+            <div id="interaction-block">
+                <div class="knob-container">
+                    <div class="instruction-text">Drag & Release to Capture (SEC)</div>
+                    <div class="knob-visual" id="knob-visual">
+                        <div class="knob-indicator"></div>
+                    </div>
+                    <div class="knob-value-display" id="knob-value">3</div>
+                    <input type="range" min="1" max="30" value="3" class="knob-slider" id="knob-slider">
+                </div>
+                
+                <div id="capture-status" style="text-align: center; display:none; margin-top:25px;">
+                    <div style="font-size: 1.1rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">DECODING QUALIA...</div>
+                    <div id="ai-status" class="ai-loading" style="display:none;">Vision AI is gazing at the moment...</div>
+                    <div id="whisper-display"></div>
+                </div>
+            </div>
+
+            <div id="poem-inline-container" style="display:none; width: 100%;">
+                
+                <div class="poem-card" id="poem-card-bg">
+                    <div class="poem-overlay">
+                        <div class="poem-header">
+                            <span id="poem-date">--/-- --:--</span>
+                            <span id="poem-author">QUALIA AI</span>
+                        </div>
+                        <div class="poem-title" id="poem-title">TITLE</div>
+                        <div class="poem-body" id="poem-body">Body</div>
+                        <div class="poem-translation" id="poem-translation">Translation</div>
+                        <button class="btn-translate" id="btn-translate">Translate</button>
+                    </div>
+                </div>
+
+                <button id="btn-sonic" class="btn btn-sonic">
+                    <span id="sonic-text">SONIC TRACE</span>
+                    <svg viewBox="0 0 24 24" class="waveform-icon">
+                        <line x1="4" y1="12" x2="4" y2="12" stroke-width="2" stroke-linecap="round"></line>
+                        <line x1="9" y1="8" x2="9" y2="16" stroke-width="2" stroke-linecap="round"></line>
+                        <line x1="14" y1="4" x2="14" y2="20" stroke-width="2" stroke-linecap="round"></line>
+                        <line x1="19" y1="8" x2="19" y2="16" stroke-width="2" stroke-linecap="round"></line>
+                        <line x1="24" y1="12" x2="24" y2="12" stroke-width="2" stroke-linecap="round"></line>
+                    </svg>
+                </button>
+
+                <button id="btn-toggle-meta" class="btn" style="width: 100%; margin-bottom: 20px; font-size: 0.9rem;">+ EXPAND METADATA</button>
+
+                <div id="metadata-container" style="display: none; width: 100%;">
+                    <div class="meta-section-title">Metadata (Auto-Recorded)</div>
+                    <div class="meta-table">
+                        <div class="meta-row">
+                            <div class="meta-cell full-width">
+                                <div class="meta-label">Location</div>
+                                <div class="meta-value" id="meta-location">Guangzhou Academy of Fine Arts, Panyu District, Guangzhou, China</div>
+                            </div>
+                        </div>
+                        <div class="meta-row">
+                            <div class="meta-cell">
+                                <div class="meta-label">Weather (Est.)</div>
+                                <div class="meta-value" id="meta-weather">--</div>
+                            </div>
+                            <div class="meta-cell">
+                                <div class="meta-label">Environment</div>
+                                <div class="meta-value" id="meta-env">--</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="meta-section-title">
+                        <span>Personal Notes</span>
+                        <span style="cursor: pointer; color: #000; font-weight: bold;">EDIT</span>
+                    </div>
+                    <div class="notes-box" contenteditable="true" id="meta-notes"></div>
+
+                    <div class="meta-section-title">Tags</div>
+                    <div class="tags-container" id="meta-tags">
+                        <div class="tag">Qualia</div>
+                        <div class="tag" id="tag-time">--</div>
+                    </div>
+
+                    <div class="action-row">
+                        <button class="btn">EDIT</button>
+                        <button class="btn primary-btn" id="btn-public" style="margin-top:0;">PUBLIC</button>
+                    </div>
+                </div>
+
+                <button id="btn-reset" class="btn" style="width:100%; margin-bottom: 40px; border-style: dashed;">Capture Another Moment</button>
+                <button id="btn-back-archive-detail" class="btn primary-btn" style="width:100%; margin-bottom: 40px; display: none;">BACK TO ARCHIVE</button>
+            </div>
+        </div>
+
+        <div id="state-archive" class="state-container">
+            <div class="meta-section-title" style="font-size: 1.1rem; color: var(--black); font-weight: bold; margin-bottom: 10px;">PERSONAL ONTOLOGY</div>
+            <div class="archive-grid" id="archive-grid">
+                </div>
+            <button id="btn-close-archive" class="btn primary-btn" style="width: 100%;">BACK TO TERMINAL</button>
+        </div>
+
+        <div id="state-map" class="state-container" style="position: relative;">
+            <div class="meta-section-title" style="margin-bottom: 15px; font-size: 1.1rem; color: #000; font-weight: bold;">COLLECTIVE RESONANCE</div>
+            
+            <div id="map-container"></div>
+            
+            <div class="poem-card" id="map-poem-modal">
+                <div class="poem-overlay" style="background: rgba(255, 255, 255, 0.85);">
+                    <div class="poem-header">
+                        <span id="modal-date">--/--</span>
+                        <button id="btn-close-modal" style="background:none; border:none; font-weight:bold; cursor:pointer;">✕ CLOSE</button>
+                    </div>
+                    <div class="poem-title" id="modal-title">TITLE</div>
+                    <div class="poem-body" id="modal-body" style="font-size: 1rem; margin-bottom: 0;">Body</div>
+                    
+                    <div style="display: flex; justify-content: flex-end; align-items: center; margin-top: 10px; border-top: 1px solid rgba(0,0,0,0.1); padding-top: 10px;">
+                        <span style="font-size: 0.8rem; color: #666; margin-right: 10px; font-family: monospace;">RESONATE</span>
+                        <button id="btn-like" class="like-button">
+                            <svg viewBox="0 0 24 24" class="flat-heart" id="heart-svg">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btn-back-to-capture" class="btn primary-btn" style="width: 100%;">BACK</button>
+        </div>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // API KEY
+        const QWEN_API_KEY = "Enter your API KEY here"; 
+        
+        const qualiaArchive = []; 
+        let isViewingArchive = false;
+
+        const states = {
+            setup: document.getElementById('state-setup'),
+            capture: document.getElementById('state-capture'),
+            archive: document.getElementById('state-archive'),
+            map: document.getElementById('state-map')
+        };
+        const styleBtns = document.querySelectorAll('.poet-btn');
+        const videoWrapper = document.getElementById('video-wrapper');
+        const video = document.getElementById('camera-feed');
+        const knobSlider = document.getElementById('knob-slider');
+        const knobValue = document.getElementById('knob-value');
+        const knobVisual = document.getElementById('knob-visual');
+        const interactionBlock = document.getElementById('interaction-block');
+        const captureStatus = document.getElementById('capture-status');
+        const aiStatusText = document.getElementById('ai-status');
+        const whisperDisplay = document.getElementById('whisper-display');
+        const poemInlineContainer = document.getElementById('poem-inline-container');
+        const poemCardBg = document.getElementById('poem-card-bg');
+        const btnTranslate = document.getElementById('btn-translate');
+        const poemTranslation = document.getElementById('poem-translation');
+        
+        const btnToggleMeta = document.getElementById('btn-toggle-meta');
+        const metadataContainer = document.getElementById('metadata-container');
+        
+        const btnPublic = document.getElementById('btn-public');
+        const btnBackToCapture = document.getElementById('btn-back-to-capture');
+        const mapPoemModal = document.getElementById('map-poem-modal');
+        const btnCloseModal = document.getElementById('btn-close-modal');
+        const btnLike = document.getElementById('btn-like');
+        const heartSvg = document.getElementById('heart-svg');
+
+        const btnSonic = document.getElementById('btn-sonic');
+        const sonicText = document.getElementById('sonic-text');
+        let mediaRecorder;
+        let audioChunks = [];
+        let audioBlobUrl = null;
+        let currentAudio = null;
+
+        const btnNavArchive = document.getElementById('btn-nav-archive');
+        const archiveGrid = document.getElementById('archive-grid');
+        const btnCloseArchive = document.getElementById('btn-close-archive');
+        const btnBackArchiveDetail = document.getElementById('btn-back-archive-detail');
+        const btnReset = document.getElementById('btn-reset');
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        let whisperedText = "";
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US'; 
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        whisperedText += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+                if(whisperedText || interimTranscript) {
+                    whisperDisplay.innerText = `"${whisperedText + interimTranscript}"`;
+                }
+            };
+            
+            recognition.onerror = (event) => {
+                console.log("Speech recognition error", event.error);
+            };
+        }
+
+        const fallbackDatabase = {
+            "Matsuo Bashō": { 
+                title: "SILENT DEW", 
+                bodyEn: "A blurred world passes,<br>the heavy air settles on my skin.<br>The lens swallows the fading light,<br>while time suspends here.<br>Wind whispers to the cold metal,<br>only stillness remains.",
+                bodyCn: "A blurred world passes,<br>the heavy air settles on my skin.<br>The lens swallows the fading light,<br>while time suspends here.<br>Wind whispers to the cold metal,<br>only stillness remains."
+            },
+            "Li Bai": { 
+                title: "Shadow Under the Moon", 
+                bodyEn: "The heavy air settles on my skin,<br>the lens swallows the fading light.<br>Time suspends here,<br>only stillness remains.",
+                bodyCn: "The heavy air settles on my skin,<br>the lens swallows the fading light.<br>Time suspends here,<br>only stillness remains."
+            }
+        };
+
+        let selectedStyle = '';
+        let mediaStream = null;
+        let selectedDuration = 3;
+        let countdownInterval;
+        let currentMetaObj = null;
+        
+        const gafaLat = 23.0416;
+        const gafaLng = 113.3931;
+        let mapInstance = null;
+        let currentPoemData = null;
+        let isLiked = false;
+
+        function switchState(targetState) {
+            Object.values(states).forEach(el => el.classList.remove('active'));
+            states[targetState].classList.add('active');
+        }
+
+        function stopAllMedia() {
+            if (mediaStream) mediaStream.getTracks().forEach(track => track.stop());
+            if (currentAudio) { 
+                currentAudio.pause(); 
+                currentAudio.currentTime = 0; 
+                btnSonic.classList.remove('playing'); 
+                sonicText.innerText = 'SONIC TRACE';
+            }
+            if (recognition) {
+                try { recognition.stop(); } catch(e) {}
+            }
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+        }
+
+        knobSlider.addEventListener('input', (e) => {
+            selectedDuration = parseInt(e.target.value);
+            knobValue.innerText = selectedDuration;
+            const rotation = (selectedDuration / 30) * 360;
+            knobVisual.style.transform = `rotate(${rotation}deg)`;
+        });
+
+        knobSlider.addEventListener('change', () => {
+            startCaptureProcess();
+        });
+
+        function generateDynamicMetadata() {
+            const now = new Date();
+            const hours = now.getHours();
+            
+            let envStr = "Quiet, Ambient";
+            let timeTag = "Day";
+            if(hours >= 5 && hours < 11) { envStr = "Crisp, Morning Light"; timeTag = "Morning"; }
+            else if(hours >= 11 && hours < 16) { envStr = "Bright, Midday Dynamics"; timeTag = "Midday"; }
+            else if(hours >= 16 && hours < 20) { envStr = "Warm, Golden Hour"; timeTag = "Sunset"; }
+            else { envStr = "Still, Night/Darkness"; timeTag = "Night"; }
+            
+            const weatherTypes = ["Clear", "Partly Cloudy", "Overcast", "Breezy"];
+            const randWeather = weatherTypes[Math.floor(Math.random() * weatherTypes.length)];
+            const randTemp = Math.floor(Math.random() * 10) + 18;
+            
+            return { envStr, timeTag, randWeather, randTemp };
+        }
+
+        styleBtns.forEach(btn => {
+            btn.addEventListener('click', async () => {
+                selectedStyle = btn.dataset.style;
+                document.querySelector('main').style.justifyContent = 'flex-start';
+                switchState('capture');
+                
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: true });
+                    video.srcObject = mediaStream;
+                } catch (err) {
+                    console.error("Camera error:", err);
+                    alert("Please allow camera and mic access.");
+                }
+            });
+        });
+
+        function startCaptureProcess() {
+            knobSlider.style.display = 'none';
+            captureStatus.style.display = 'block';
+            
+            whisperedText = "";
+            whisperDisplay.innerText = "";
+            if(recognition) {
+                try { recognition.start(); } catch(e) {}
+            }
+
+            audioChunks = [];
+            audioBlobUrl = null;
+            if(mediaStream && typeof MediaRecorder !== 'undefined') {
+                mediaRecorder = new MediaRecorder(mediaStream);
+                mediaRecorder.ondataavailable = e => {
+                    if (e.data.size > 0) audioChunks.push(e.data);
+                };
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/mp4' });
+                    audioBlobUrl = URL.createObjectURL(audioBlob);
+                };
+                mediaRecorder.start();
+            }
+            
+            video.style.transition = `filter ${selectedDuration}s cubic-bezier(0.25, 0.1, 0.25, 1)`;
+            video.style.filter = 'blur(25px)';
+            
+            const currentRotation = (selectedDuration / 30) * 360;
+            knobVisual.style.transition = `transform ${selectedDuration}s linear`;
+            knobVisual.style.transform = `rotate(${currentRotation - 360}deg)`;
+            
+            let count = selectedDuration;
+            
+            countdownInterval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    knobValue.innerText = count;
+                } else {
+                    clearInterval(countdownInterval);
+                    if(recognition) {
+                        try { recognition.stop(); } catch(e) {}
+                    }
+                    if(mediaRecorder && mediaRecorder.state !== 'inactive') {
+                        mediaRecorder.stop();
+                    }
+                    processAndFetchVisionAI();
+                }
+            }, 1000);
+        }
+
+        async function processAndFetchVisionAI() {
+            aiStatusText.style.display = 'block';
+
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.filter = 'blur(25px)';
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const blurredImageDataUrl = canvas.toDataURL('image/jpeg');
+
+            currentMetaObj = generateDynamicMetadata();
+            let poemObj = fallbackDatabase[selectedStyle] || fallbackDatabase["Matsuo Bashō"];
+
+            if (QWEN_API_KEY && QWEN_API_KEY !== "YOUR_QWEN_API_KEY_HERE") {
+                const url = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
+                let promptContent = "";
+
+                if (selectedStyle === "Li Bai") {
+                    promptContent = `You are Li Bai, the legendary Chinese poet. 
+                    Write a classical poem (exactly 4 lines) about the 'qualia' of this moment.
+
+                    INPUT 1: THE WHISPER (Primary Theme)
+                    User whispered: "${whisperedText || 'Sitting alone, seeing only blurred phantoms.'}"
+                    > You MUST extract the core emotion of this whisper and express it in verse.
+
+                    INPUT 2: THE VISUALS & CONTEXT
+                    Image colors/shapes, Time: ${currentMetaObj.timeTag}, Weather: ${currentMetaObj.randWeather}, Vibe: ${currentMetaObj.envStr}. Integrate these gracefully into the ancient imagery.
+
+                    RULES:
+                    1. Create a beautiful 4-character TITLE.
+                    2. The 'bodyCn' MUST be exactly 4 lines of ancient verse.
+                    3. The 'bodyEn' MUST be a beautiful, poetic English translation of those 4 lines.
+
+                    Return ONLY a JSON object:
+                    {"title": "Chinese Title", "bodyCn": "Chinese poem line 1，<br>Chinese poem line 2。<br>Chinese poem line 3，<br>Chinese poem line 4。", "bodyEn": "english translation line 1,<br>line 2,<br>line 3,<br>line 4."}`;
+                } else {
+                    promptContent = `You are a master poet embodying the literary style of ${selectedStyle}. 
+                    Your task is to write a profound modern poem (exactly 6 to 8 lines) about the 'qualia' (subjective feeling) of this specific moment.
+
+                    INPUT 1: THE WHISPER (Primary Theme)
+                    The user whispered: "${whisperedText || 'Observing the quiet blur.'}"
+                    > CRITICAL: The meaning or emotion of this whisper must be the absolute core of the poem. 
+
+                    INPUT 2: THE VISUALS & CONTEXT
+                    Look at the image's colors and shapes. Time: ${currentMetaObj.timeTag}, Weather: ${currentMetaObj.randWeather}, Vibe: ${currentMetaObj.envStr}. Integrate these subtly.
+
+                    RULES:
+                    1. NO CLICHES: NEVER use the words "Whispers", "Echoes", "Shadows", or "Silence" in the TITLE. Invent a highly specific, original title based on the visual details.
+                    2. LENGTH: The poem MUST be exactly between 6 and 8 lines long.
+                    3. PUNCTUATION & FORMATTING: In the English poem, format the lines so that every comma, period, question mark, or semicolon is at the END of a line. 
+                    
+                    Return ONLY a JSON object:
+                    {"title": "SPECIFIC ORIGINAL TITLE", "bodyEn": "Line one,<br>line two.<br>line three,<br>line four.", "bodyCn": "Chinese line 1<br>Chinese line 2<br>..."}`;
+                }
+
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${QWEN_API_KEY}`
+                        },
+                        body: JSON.stringify({
+                            model: 'qwen-vl-plus',
+                            messages: [
+                                {
+                                    role: 'user',
+                                    content: [
+                                        { type: 'text', text: promptContent },
+                                        { type: 'image_url', image_url: { url: blurredImageDataUrl } }
+                                    ]
+                                }
+                            ]
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    if (data.choices && data.choices[0]) {
+                        const textResponse = data.choices[0].message.content;
+                        const cleanJsonStr = textResponse.replace(/```json\n?|```/g, '').trim();
+                        poemObj = JSON.parse(cleanJsonStr);
+                    }
+                } catch (error) {
+                    console.error("Vision AI API Error, using fallback:", error);
+                }
+            }
+
+            if(poemObj) {
+                if(selectedStyle === "Li Bai" && poemObj.bodyCn && poemObj.bodyEn) {
+                    let temp = poemObj.bodyCn;
+                    poemObj.bodyCn = poemObj.bodyEn; 
+                    poemObj.bodyEn = temp; 
+                    
+                    let formattedCn = poemObj.bodyEn.replace(/<br\s*\/?>/gi, '');
+                    formattedCn = formattedCn.replace(/([，。！？])/g, '$1<br>');
+                    poemObj.bodyEn = formattedCn;
+                } 
+                else if (poemObj.bodyEn) {
+                    let formattedEn = poemObj.bodyEn.replace(/<br\s*\/?>/gi, ' ');
+                    formattedEn = formattedEn.replace(/([.,?!;])\s*/g, '$1<br>');
+                    poemObj.bodyEn = formattedEn;
+                }
+            }
+
+            const now = new Date();
+            const dateStr = `${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            
+            const record = {
+                id: Date.now(),
+                date: dateStr,
+                title: poemObj.title || "EPHEMERAL TRACE",
+                bodyEn: poemObj.bodyEn,
+                bodyCn: poemObj.bodyCn,
+                bg: blurredImageDataUrl,
+                style: selectedStyle,
+                audio: audioBlobUrl, 
+                meta: currentMetaObj
+            };
+            
+            qualiaArchive.unshift(record); 
+
+            renderFinalPoem(record, false);
+        }
+
+        function renderFinalPoem(record, isFromArchive) {
+            aiStatusText.style.display = 'none';
+            whisperDisplay.innerText = ''; 
+            
+            currentPoemData = record;
+            isViewingArchive = isFromArchive;
+            
+            audioBlobUrl = record.audio;
+
+            poemCardBg.style.backgroundImage = `url(${record.bg})`;
+            document.getElementById('poem-date').innerText = record.date;
+            document.getElementById('poem-title').innerText = record.title;
+            
+            if (record.style === "Li Bai") {
+                document.getElementById('poem-body').innerHTML = record.bodyEn; 
+                poemTranslation.innerHTML = record.bodyCn; 
+                btnTranslate.innerText = 'Translate to English';
+            } else {
+                document.getElementById('poem-body').innerHTML = record.bodyEn;
+                poemTranslation.innerHTML = record.bodyCn; 
+                btnTranslate.innerText = 'Translate to Chinese';
+            }
+
+            document.getElementById('meta-env').innerText = record.meta.envStr;
+            document.getElementById('tag-time').innerText = record.meta.timeTag;
+            document.getElementById('meta-weather').innerText = `${record.meta.randWeather}, ${record.meta.randTemp}°C`;
+            document.getElementById('meta-notes').innerText = record.meta.notes || '';
+
+            videoWrapper.style.display = 'none';
+            interactionBlock.style.display = 'none';
+            poemInlineContainer.style.display = 'block';
+
+            metadataContainer.style.display = 'none';
+            btnToggleMeta.innerText = '+ EXPAND METADATA';
+
+            if (isFromArchive) {
+                btnReset.style.display = 'none';
+                btnBackArchiveDetail.style.display = 'block';
+            } else {
+                btnReset.style.display = 'block';
+                btnBackArchiveDetail.style.display = 'none';
+            }
+
+            if (!isFromArchive && mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        btnNavArchive.addEventListener('click', () => {
+            stopAllMedia();
+            renderArchiveList();
+            document.querySelector('main').style.justifyContent = 'flex-start';
+            switchState('archive');
+        });
+
+        btnCloseArchive.addEventListener('click', () => {
+            document.querySelector('main').style.justifyContent = 'center';
+            switchState('setup');
+        });
+
+        btnBackArchiveDetail.addEventListener('click', () => {
+            stopAllMedia();
+            renderArchiveList();
+            switchState('archive');
+        });
+
+        function renderArchiveList() {
+            archiveGrid.innerHTML = '';
+            if (qualiaArchive.length === 0) {
+                archiveGrid.innerHTML = '<div class="empty-archive">No qualia recorded yet.<br>Go capture a moment.</div>';
+                return;
+            }
+
+            qualiaArchive.forEach(record => {
+                const el = document.createElement('div');
+                el.className = 'archive-item';
+                el.innerHTML = `
+                    <img src="${record.bg}" alt="${record.title}">
+                    <div class="archive-meta">
+                        <div class="archive-title">${record.title}</div>
+                        <div class="archive-date">${record.date}</div>
+                    </div>
+                `;
+                el.onclick = () => {
+                    renderFinalPoem(record, true);
+                    switchState('capture'); 
+                };
+                archiveGrid.appendChild(el);
+            });
+        }
+
+        btnSonic.addEventListener('click', function() {
+            if (!audioBlobUrl) {
+                alert("No sonic trace recorded for this moment.");
+                return;
+            }
+
+            if (currentAudio && !currentAudio.paused) {
+                currentAudio.pause();
+                currentAudio.currentTime = 0;
+                this.classList.remove('playing');
+                sonicText.innerText = 'SONIC TRACE';
+                return;
+            }
+
+            currentAudio = new Audio(audioBlobUrl);
+            this.classList.add('playing');
+            sonicText.innerText = 'PLAYING...';
+
+            currentAudio.onended = () => {
+                this.classList.remove('playing');
+                sonicText.innerText = 'SONIC TRACE';
+            };
+
+            currentAudio.play();
+        });
+
+        btnTranslate.addEventListener('click', () => {
+            const isLiBai = (currentPoemData && currentPoemData.style === "Li Bai");
+            const showText = isLiBai ? 'Hide Translation' : 'Hide Translation';
+            const hideText = isLiBai ? 'Translate to English' : 'Translate to Chinese';
+
+            if (poemTranslation.style.display === 'block') {
+                poemTranslation.style.display = 'none';
+                btnTranslate.innerText = hideText;
+            } else {
+                poemTranslation.style.display = 'block';
+                btnTranslate.innerText = showText;
+            }
+        });
+
+        btnToggleMeta.addEventListener('click', () => {
+            if (metadataContainer.style.display === 'block') {
+                metadataContainer.style.display = 'none';
+                btnToggleMeta.innerText = '+ EXPAND METADATA';
+            } else {
+                metadataContainer.style.display = 'block';
+                btnToggleMeta.innerText = '- COLLAPSE METADATA';
+            }
+            
+            if (currentPoemData && metadataContainer.style.display === 'none') {
+                currentPoemData.meta.notes = document.getElementById('meta-notes').innerText;
+            }
+        });
+
+        btnReset.addEventListener('click', () => {
+            stopAllMedia();
+            
+            poemInlineContainer.style.display = 'none';
+            videoWrapper.style.display = 'block';
+            interactionBlock.style.display = 'flex';
+            
+            knobSlider.style.display = 'block';
+            captureStatus.style.display = 'none';
+            aiStatusText.style.display = 'none';
+            poemTranslation.style.display = 'none';
+            btnTranslate.innerText = 'Translate';
+            
+            video.style.transition = 'none';
+            video.style.filter = 'blur(0px)';
+            
+            knobSlider.value = 3;
+            selectedDuration = 3;
+            knobValue.innerText = 3;
+            knobVisual.style.transition = 'none';
+            knobVisual.style.transform = `rotate(0deg)`;
+            
+            selectedStyle = '';
+            document.querySelector('main').style.justifyContent = 'center';
+            switchState('setup');
+        });
+
+        btnPublic.addEventListener('click', () => {
+            if(currentPoemData) {
+                currentPoemData.meta.notes = document.getElementById('meta-notes').innerText;
+            }
+
+            switchState('map');
+            
+            if (!mapInstance) {
+                setTimeout(() => {
+                    mapInstance = L.map('map-container').setView([gafaLat, gafaLng], 15);
+
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(mapInstance);
+
+                    const resonanceIcon = L.divIcon({
+                        className: 'resonance-marker',
+                        html: '1',
+                        iconSize: [40, 40],
+                        iconAnchor: [20, 20]
+                    });
+
+                    const marker = L.marker([gafaLat, gafaLng], {icon: resonanceIcon}).addTo(mapInstance);
+
+                    marker.on('click', () => {
+                        if (currentPoemData) {
+                            document.getElementById('modal-date').innerText = currentPoemData.date;
+                            document.getElementById('modal-title').innerText = currentPoemData.title || "EPHEMERAL TRACE";
+                            document.getElementById('modal-body').innerHTML = currentPoemData.body;
+                            
+                            mapPoemModal.style.backgroundImage = `url(${currentPoemData.bg})`;
+                            
+                            isLiked = false;
+                            heartSvg.classList.remove('liked');
+                            
+                            mapPoemModal.style.display = 'block';
+                        }
+                    });
+                }, 100);
+            } else {
+                setTimeout(() => {
+                    mapInstance.invalidateSize();
+                    mapInstance.setView([gafaLat, gafaLng], 15);
+                }, 100);
+            }
+        });
+
+        btnCloseModal.addEventListener('click', () => {
+            mapPoemModal.style.display = 'none';
+        });
+
+        btnBackToCapture.addEventListener('click', () => {
+            mapPoemModal.style.display = 'none'; 
+            switchState('capture'); 
+        });
+
+        btnLike.addEventListener('click', () => {
+            isLiked = !isLiked;
+            if(isLiked) {
+                heartSvg.classList.add('liked');
+            } else {
+                heartSvg.classList.remove('liked');
+            }
+        });
+
+    </script>
+</body>
+</html>
